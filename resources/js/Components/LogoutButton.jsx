@@ -6,7 +6,7 @@ export default function LogoutButton({ className = '', ...props }) {
             href={route('logout')}
             method="post"
             as="button"
-            className={`px-6 py-2 bg-gray-200 text-gray-800 font-semibold rounded-lg hover:bg-gray-300 ${className}`}
+            className={`px-6 py-2 bg-[#4A6D4D] text-white font-semibold rounded-lg hover:bg-[#5a8a5d] ${className}`}
             {...props}
         >
             ログアウト
