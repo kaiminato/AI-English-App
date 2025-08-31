@@ -13,16 +13,16 @@ use Illuminate\Support\Facades\DB;
 class ThreadController extends Controller
 {
     /**
-     * トップ画面の表示
+     * Display the top page with threads and activity calendar
      */
     public function index(): InertiaResponse
     {
         $threads = Thread::orderBy('id', 'desc')->get(['id', 'title']);
 
-        // 本人のuser_idを取得
+        // Get authenticated user ID
         $userId = auth()->id();
 
-        // messagesテーブルから本人の登録数を日付ごとに集計
+        // Aggregate user message activity by date for the past year
         $activity = DB::table('messages')
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
             ->where('sender', 1)
@@ -46,30 +46,30 @@ class ThreadController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Create a new conversation thread
      */
     public function store()
     {
-        // 現在日時を日本時間（Asia/Tokyo）でタイトルとして新しいスレッドを作成
-        $now = now()->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s');
+        // Create new thread with current timestamp as title (Asia/Tokyo timezone)
+        $currentTimestamp = now()->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s');
         $thread = Thread::create([
-            'title' => $now,
+            'title' => $currentTimestamp,
         ]);
-        // 作成したスレッドのShowアクションへリダイレクト
+        // Redirect to the newly created thread
         return redirect()->route('thread.show', ['threadId' => $thread->id]);
     }
 
     /**
-     * 英会話画面の表示
+     * Display conversation thread with messages
      */
     public function show(int $threadId)
     {
-        $messages = Message::where('thread_id', $threadId)->get(); //メッセージを取得
-        $threads = Thread::orderBy('id', 'desc')->get(['id', 'title']); //スレッドを取得
+        $conversationMessages = Message::where('thread_id', $threadId)->get();
+        $allThreads = Thread::orderBy('id', 'desc')->get(['id', 'title']);
         return Inertia::render('Thread/Show', [
             'threadId' => $threadId,
-            'threads' => $threads,
-            'messages' => $messages,
+            'threads' => $allThreads,
+            'messages' => $conversationMessages,
         ]);
     }
 
@@ -89,11 +89,11 @@ class ThreadController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a conversation thread
      */
     public function destroy(Thread $thread)
     {
-        $thread->delete(); // 紐づくメッセージもDBのonDelete cascadeで自動削除
+        $thread->delete(); // Associated messages are automatically deleted via DB cascade
         return response()->noContent();
     }
 }

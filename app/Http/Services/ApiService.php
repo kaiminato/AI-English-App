@@ -13,15 +13,15 @@ class ApiService
         $this->baseUrl = 'https://api.openai.com';
     }
 
-    public function callWhisperApi($audioFilePath)
+    public function transcribeAudio($audioFilePath)
     {
-        // $audioFilePathのデータはaudio/audio_20250626095239.webm のような形式が格納されている
+        // Audio file path format: audio/audio_20250626095239.webm
         $fullPath = storage_path('app/public/' . $audioFilePath);
         if (!file_exists($fullPath)) {
-            throw new \Exception('音声ファイルが見つかりません: ' . $fullPath);
+            throw new \Exception('Audio file not found: ' . $fullPath);
         }
 
-        $response = Http::attach(
+        $apiResponse = Http::attach(
             'file',
             file_get_contents($fullPath),
             basename($audioFilePath)
@@ -29,124 +29,129 @@ class ApiService
             'Authorization' => 'Bearer ' . env('OPENAI_API_KEY'),
         ])->post($this->baseUrl . '/v1/audio/transcriptions', [
             'model' => 'whisper-1',
-            'language' => 'en', // ここで英語を指定
+            'language' => 'en',
         ]);
 
-        if ($response->failed()) {
-            throw new \Exception('Whisper APIリクエスト失敗: ' . $response->body());
+        if ($apiResponse->failed()) {
+            throw new \Exception('Whisper API request failed: ' . $apiResponse->body());
         }
 
-        // dd('$response->json()',$response->json()); // デバッグ用のダンプ
-
-        return $response->json();
+        return $apiResponse->json();
     }
 
-    // @param Collection<Message> $modelMessages
-    public function callGptApi($modelMessages)
+    /**
+     * Generate AI conversation response
+     * @param Collection<Message> $conversationMessages
+     */
+    public function generateConversationResponse($conversationMessages)
     {
-        // OpenAI API用のメッセージ配列に変換
-        $openAiMessages = [];
-        // システムプロンプト（必要に応じて調整）
-        $openAiMessages[] = [
+        // Convert to OpenAI API message format
+        $apiMessages = [];
+        // System prompt for English conversation
+        $apiMessages[] = [
             'role' => 'system',
-            'content' => 'You are a helpful English conversation partner. Please reply in simple, natural English.'
+            'content' => 'You are a friendly English conversation partner. Respond in clear, natural English suitable for language learning.'
         ];
-        foreach ($modelMessages as $message) {
-            // sender: 1→user, 2→assistant
-            $role = $message->sender === 'user' ? 'user' : 'assistant';
-            // 空メッセージはスキップ
-            if (empty($message->message_en)) continue;
-            $openAiMessages[] = [
+        foreach ($conversationMessages as $msg) {
+            // Map sender: user=1, assistant=2
+            $role = $msg->sender === 'user' ? 'user' : 'assistant';
+            // Skip empty messages
+            if (empty($msg->message_en)) continue;
+            $apiMessages[] = [
                 'role' => $role,
-                'content' => $message->message_en
+                'content' => $msg->message_en
             ];
         }
-        $response = Http::withHeaders([
+        $apiResponse = Http::withHeaders([
             'Authorization' => 'Bearer ' . env('OPENAI_API_KEY'),
             'Content-Type' => 'application/json',
         ])->post($this->baseUrl . '/v1/chat/completions', [
             'model' => 'gpt-4o-mini',
-            'messages' => $openAiMessages,
+            'messages' => $apiMessages,
         ]);
-        if ($response->failed()) {
-            throw new \Exception('GPT APIリクエスト失敗: ' . $response->body());
+        if ($apiResponse->failed()) {
+            throw new \Exception('GPT API request failed: ' . $apiResponse->body());
         }
 
-        // dd('$response->json()', $response->json()); // デバッグ用のダンプ
-        return $response->json();
+        return $apiResponse->json();
     }
 
-    // @param string $aiMessageText
-    // TTS（Text-to-Speech）APIを呼び出す
-    public function callTtsApi($aiMessageText)
+    /**
+     * Convert text to speech using TTS API
+     * @param string $textToSpeak
+     */
+    public function generateSpeechAudio($textToSpeak)
     {
         $timestamp = now()->format('YmdHis');
-        $fileName = "tts_{$timestamp}.mp3";
+        $fileName = "speech_{$timestamp}.mp3";
         $savePath = storage_path('app/public/ai_audio/' . $fileName);
 
         $apiKey = env('OPENAI_API_KEY');
-        $url = $this->baseUrl . '/v1/audio/speech';
-        $postData = [
-            'model' => 'tts-1', // または 'gpt-4o-mini-tts' など利用可能なモデル名
-            'input' => $aiMessageText,
-            'voice' => 'alloy', // 必要に応じて他のvoiceも可
+        $endpoint = $this->baseUrl . '/v1/audio/speech';
+        $requestPayload = [
+            'model' => 'tts-1',
+            'input' => $textToSpeak,
+            'voice' => 'alloy',
             'response_format' => 'mp3',
         ];
 
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        $curlHandle = curl_init($endpoint);
+        curl_setopt($curlHandle, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curlHandle, CURLOPT_POST, true);
+        curl_setopt($curlHandle, CURLOPT_HTTPHEADER, [
             'Authorization: Bearer ' . $apiKey,
             'Content-Type: application/json',
         ]);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($postData));
-        $audioData = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($audioData === false || $httpCode !== 200) {
-            $error = curl_error($ch);
-            curl_close($ch);
-            throw new \Exception('TTS APIリクエスト失敗: ' . $error . ' (HTTP ' . $httpCode . ')');
+        curl_setopt($curlHandle, CURLOPT_POSTFIELDS, json_encode($requestPayload));
+        $audioContent = curl_exec($curlHandle);
+        $statusCode = curl_getinfo($curlHandle, CURLINFO_HTTP_CODE);
+        if ($audioContent === false || $statusCode !== 200) {
+            $errorMsg = curl_error($curlHandle);
+            curl_close($curlHandle);
+            throw new \Exception('TTS API request failed: ' . $errorMsg . ' (HTTP ' . $statusCode . ')');
         }
-        curl_close($ch);
+        curl_close($curlHandle);
 
-        // 保存ディレクトリがなければ作成
-        $dir = dirname($savePath);
-        if (!file_exists($dir)) {
-            mkdir($dir, 0777, true);
+        // Create directory if it doesn't exist
+        $directory = dirname($savePath);
+        if (!file_exists($directory)) {
+            mkdir($directory, 0777, true);
         }
-        file_put_contents($savePath, $audioData);
+        file_put_contents($savePath, $audioContent);
 
-        // public/audio/tts_yyyymmddhhmmss.mp3 のようなパスを返す
+        // Return path like: ai_audio/speech_yyyymmddhhmmss.mp3
         return 'ai_audio/' . $fileName;
     }
 
-    // 英文を日本語に翻訳するAPI
-    public function callTranslateApi($text)
+    /**
+     * Translate English text to Japanese
+     * @param string $englishText
+     */
+    public function translateToJapanese($englishText)
     {
         $apiKey = env('OPENAI_API_KEY');
-        $url = $this->baseUrl . '/v1/chat/completions';
-        $postData = [
+        $endpoint = $this->baseUrl . '/v1/chat/completions';
+        $requestData = [
             'model' => 'gpt-4o-mini',
             'messages' => [
                 [
                     'role' => 'system',
-                    'content' => 'Translate the following English text into natural Japanese. Output only the translation.'
+                    'content' => 'Translate the following English text into natural Japanese. Output only the translation without any additional text.'
                 ],
                 [
                     'role' => 'user',
-                    'content' => $text
+                    'content' => $englishText
                 ]
             ],
         ];
-        $response = Http::withHeaders([
+        $apiResponse = Http::withHeaders([
             'Authorization' => 'Bearer ' . $apiKey,
             'Content-Type' => 'application/json',
-        ])->post($url, $postData);
-        if ($response->failed()) {
-            throw new \Exception('翻訳APIリクエスト失敗: ' . $response->body());
+        ])->post($endpoint, $requestData);
+        if ($apiResponse->failed()) {
+            throw new \Exception('Translation API request failed: ' . $apiResponse->body());
         }
-        $json = $response->json();
-        return $json['choices'][0]['message']['content'] ?? '';
+        $responseData = $apiResponse->json();
+        return $responseData['choices'][0]['message']['content'] ?? '';
     }
 }

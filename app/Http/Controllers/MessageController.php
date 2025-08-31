@@ -11,53 +11,50 @@ class MessageController extends Controller
 {
     public function store(Request $request, $threadId)
     {
-        // 音声データを保存
-        // 音声データがある場合は、リクエストから音声データを取得し、保存する処理を実装します。
-        // 例: $audio = $request->file('audio');
+        // Handle audio file upload and processing
         if ($request->hasFile('audio')) {
-            $audio = $request->file('audio');
+            $audioFile = $request->file('audio');
             $timestamp = now()->format('YmdHis');
-            $extension = $audio->getClientOriginalExtension() ?: 'webm';
-            $path = $audio->storeAs('audio', "audio_{$timestamp}.{$extension}", 'public');
+            $fileExtension = $audioFile->getClientOriginalExtension() ?: 'webm';
+            $storagePath = $audioFile->storeAs('audio', "audio_{$timestamp}.{$fileExtension}", 'public');
 
-            // 音声データを保存する処理
+            // Create initial message record
             $message = Message::create([
                 'thread_id' => $threadId,
-                'message_en' => 'dummy message1', // 仮のメッセージ
-                'message_ja' => 'ダミーメッセージ1', // 仮のメッセージ
-                'sender' => 1, // 送信者: 1はユーザー
-                'audio_file_path' => $path
+                'message_en' => 'Processing...', // Placeholder
+                'message_ja' => '処理中...', // Placeholder
+                'sender' => 1, // 1 = user
+                'audio_file_path' => $storagePath
             ]);
 
-            // 音声データをAPIに送信する処理
+            // Send audio to transcription API
             $apiService = new ApiService();
-            $response = $apiService->callWhisperApi($path);
-            $message_en = $response['text'];
+            $transcriptionResult = $apiService->transcribeAudio($path);
+            $transcribedText = $transcriptionResult['text'];
             $message->update([
-                'message_en' => $message_en,
-                'message_ja' => 'ダミーメッセージ2', // ここは翻訳APIを使って翻訳することも可能
+                'message_en' => $transcribedText,
+                'message_ja' => 'Translation pending', // Can be translated using translation API
             ]);
 
-
-            $messages = Message::where('thread_id', $threadId)->get();
-            // GPTにAPIリクエスト
-            $gptResponse = $apiService->callGptApi($messages);
-            $aiMessageText = $gptResponse['choices'][0]['message']['content'] ?? 'No response from GPT';
-            // 音声データを保存する処理
+            // Get conversation history and generate AI response
+            $conversationHistory = Message::where('thread_id', $threadId)->get();
+            $aiResponse = $apiService->generateConversationResponse($conversationHistory);
+            $aiResponseText = $aiResponse['choices'][0]['message']['content'] ?? 'No response from AI';
+            
+            // Create AI message record
             $aiMessage = Message::create([
                 'thread_id' => $threadId,
-                'message_en' => $aiMessageText,
-                'message_ja' => 'Aiのダミーメッセージ', // 仮のメッセージ
-                'sender' => 2, // 送信者: 2はAI
+                'message_en' => $aiResponseText,
+                'message_ja' => 'AI response', // Placeholder
+                'sender' => 2, // 2 = AI assistant
                 'audio_file_path' => null
             ]);
 
-            // TTSにAPIリクエスト
-            $aiAudioFilePath = $apiService->callTtsApi($aiMessageText);
-            // dd('TTS Response:', $aiAudioFilePath);
-            //　データベースに音声ファイルパスを保存
+            // Generate speech audio for AI response
+            $speechFilePath = $apiService->generateSpeechAudio($aiResponseText);
+            // Save audio file path to database
             $aiMessage->update([
-                'audio_file_path' => $aiAudioFilePath
+                'audio_file_path' => $speechFilePath
             ]);
 
             return response()->json([
@@ -73,17 +70,17 @@ class MessageController extends Controller
     }
 
     /**
-     *  英文を日本語に翻訳
+     * Translate English message to Japanese
      */
     public function translate(Request $request, int $threadId, int $messageId)
     {
         $message = Message::where('thread_id', $threadId)->where('id', $messageId)->firstOrFail();
         $apiService = new ApiService();
-        $translated = $apiService->callTranslateApi($message->message_en);
-        $message->update(['message_ja' => $translated]);
+        $japaneseTranslation = $apiService->translateToJapanese($message->message_en);
+        $message->update(['message_ja' => $japaneseTranslation]);
         return response()->json([
             'status' => 'success',
-            'message_ja' => $translated,
+            'message_ja' => $japaneseTranslation,
         ]);
     }
 

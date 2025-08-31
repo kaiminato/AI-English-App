@@ -19,18 +19,18 @@ export function SideMenu({ sidebarWidth = 256, handleMouseDown = () => {}, threa
         setLocalThreads(threads);
     }, [threads]);
 
-    // スクロール位置の復元
+    // Restore scroll position
     useEffect(() => {
-        const savedScroll = localStorage.getItem('sideMenuScrollTop');
-        if (menuScrollRef.current && savedScroll) {
+        const savedScrollPosition = localStorage.getItem('sideMenuScrollTop');
+        if (menuScrollRef.current && savedScrollPosition) {
             setTimeout(() => {
-                menuScrollRef.current.scrollTop = parseInt(savedScroll, 10);
+                menuScrollRef.current.scrollTop = parseInt(savedScrollPosition, 10);
                 localStorage.removeItem('sideMenuScrollTop');
             }, 120);
         }
     }, [localThreads]);
 
-    // スクロール位置の保存
+    // Save scroll position when thread is clicked
     const handleThreadClick = (threadId, callback) => {
         if (menuScrollRef.current) {
             localStorage.setItem('sideMenuScrollTop', menuScrollRef.current.scrollTop);
@@ -38,28 +38,28 @@ export function SideMenu({ sidebarWidth = 256, handleMouseDown = () => {}, threa
         if (callback) callback();
     };
 
-    // 選択中スレッドを中央にスクロール
+    // Scroll selected thread to center of view
     useEffect(() => {
         if (currentThreadRef.current) {
             currentThreadRef.current.scrollIntoView({ block: 'center', behavior: 'auto' });
         }
     }, [currentThreadId, localThreads]);
 
-    // 編集済みかどうかを判定するためのヘルパー
-    const isInitialTitle = (title) => {
-        // 日時形式（例: 2025-07-03 09:39:15）ならtrue
+    // Check if title is in default timestamp format
+    const isDefaultTimestampTitle = (title) => {
+        // Returns true if title matches timestamp format (e.g., 2025-07-03 09:39:15)
         return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(title);
     };
 
-    // スレッドタイトル編集開始
+    // Start editing thread title on double click
     const handleTitleDoubleClick = (thread) => {
-        console.log('ダブルクリック:', thread);
+        console.log('Double click:', thread);
         setEditingThreadId(thread.id);
-        // 初回（日時形式）のみ空文字、それ以外は前回タイトル
-        setEditingTitle(isInitialTitle(thread.title) ? '' : thread.title);
+        // Empty string for default timestamp titles, otherwise use current title
+        setEditingTitle(isDefaultTimestampTitle(thread.title) ? '' : thread.title);
     };
 
-    // 編集確定
+    // Save edited thread title
     const handleTitleSave = async (threadId) => {
         if (!editingTitle.trim()) return;
         try {
@@ -68,21 +68,20 @@ export function SideMenu({ sidebarWidth = 256, handleMouseDown = () => {}, threa
             setLocalThreads(updatedThreads);
             if (onThreadTitleUpdate) onThreadTitleUpdate(updatedThreads);
         } catch (e) {
-            alert('タイトルの更新に失敗しました');
+            alert('Failed to update thread title');
         }
         setEditingThreadId(null);
         setEditingTitle('');
     };
 
-    // スレッド削除ハンドラ（仮実装）
+    // Delete thread handler
     const handleDeleteThread = async (threadId) => {
-        if (window.confirm('本当にこのスレッドを削除しますか？（元に戻せません）')) {
+        if (window.confirm('Are you sure you want to delete this thread? This action cannot be undone.')) {
             try {
                 await axios.delete(route('thread.destroy', { thread: threadId }));
                 setLocalThreads(localThreads.filter(t => t.id !== threadId));
-                // TODO: onThreadTitleUpdateも呼ぶ場合はここで
             } catch (e) {
-                alert('スレッドの削除に失敗しました');
+                alert('Failed to delete thread');
             }
         }
     };
@@ -96,7 +95,7 @@ export function SideMenu({ sidebarWidth = 256, handleMouseDown = () => {}, threa
             <div className="p-4 flex items-center text-white flex-shrink-0">
                 <Link href={route('top')} className="flex items-center gap-2 focus:outline-none">
                     <img src="/favicon.png" alt="Logo" className="h-8 w-8 mr-3" />
-                    <span className="font-bold text-xl">Ten-EnglishApp</span>
+                    <span className="font-bold text-xl">AI English Hub</span>
                 </Link>
             </div>
             <div className="flex-1 min-h-0">

@@ -1,10 +1,20 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "kaiminato/ai-english-learning-app",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "AI-powered English conversation learning application built with Laravel and React.",
+    "keywords": ["laravel", "react", "inertia", "openai", "english-learning", "ai"],
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Kai Minato",
+            "email": "minatodevstar@gmail.com",
+            "homepage": "https://github.com/kaiminato"
+        }
+    ],
+    "support": {
+        "source": "https://github.com/kaiminato/ai-english-app"
+    },
     "require": {
         "php": "^8.2",
         "inertiajs/inertia-laravel": "^2.0",

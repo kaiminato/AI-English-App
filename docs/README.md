@@ -32,7 +32,7 @@ AIを活用した英会話学習アプリケーションです。ユーザーは
 
 1. リポジトリをクローン
    ```bash
-   git clone [repository-url]
+   git clone https://github.com/kaiminato/ai-english-app.git
    cd ai-english-app
    ```
 
@@ -89,7 +89,9 @@ composer lint
 
 ## 著者
 
-Ten10sun
+Kai Minato (カイ・ミナト)
+Email: minatodevstar@gmail.com
+GitHub: [@kaiminato](https://github.com/kaiminato)
 ---
 
 *このドキュメントはプロジェクトの進捗に伴い更新される場合があります。***

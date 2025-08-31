@@ -1,6 +1,15 @@
 {
     "private": true,
     "type": "module",
+    "author": {
+        "name": "Kai Minato",
+        "email": "minatodevstar@gmail.com",
+        "url": "https://github.com/kaiminato"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/kaiminato/ai-english-app.git"
+    },
     "scripts": {
         "dev": "vite",
         "build": "vite build"

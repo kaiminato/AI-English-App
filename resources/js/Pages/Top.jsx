@@ -8,43 +8,44 @@ import { subDays, format } from "date-fns";
 export default function Top({ threads = [], activity = {} }) {
     const [sidebarWidth, setSidebarWidth] = useState(256);
 
-    const handleMouseDown = (e) => {
+    const handleResizeStart = (e) => {
         e.preventDefault();
-        const startX = e.clientX;
-        const startWidth = sidebarWidth;
+        const initialX = e.clientX;
+        const initialWidth = sidebarWidth;
 
-        const doDrag = (e) => {
-            const newWidth = startWidth + e.clientX - startX;
+        const handleResize = (e) => {
+            const widthDelta = e.clientX - initialX;
+            const newWidth = initialWidth + widthDelta;
             if (newWidth >= 200 && newWidth <= 500) {
                 setSidebarWidth(newWidth);
             }
         };
 
-        const stopDrag = () => {
-            document.removeEventListener('mousemove', doDrag);
-            document.removeEventListener('mouseup', stopDrag);
+        const handleResizeEnd = () => {
+            document.removeEventListener('mousemove', handleResize);
+            document.removeEventListener('mouseup', handleResizeEnd);
         };
 
-        document.addEventListener('mousemove', doDrag);
-        document.addEventListener('mouseup', stopDrag);
+        document.addEventListener('mousemove', handleResize);
+        document.addEventListener('mouseup', handleResizeEnd);
     };
 
-    // 直近182日分（半年分）の配列を作成
-    const days = 182;
-    const today = new Date();
-    const todayDay = today.getDay(); // 0:日, ..., 6:土
-    const weeksCount = Math.ceil((days + todayDay + 1) / 7);
-    let dates = Array.from({ length: days }, (_, i) => subDays(today, days - 1 - i));
-    // 先頭に(todayDay + 1)個nullを追加
-    dates = [ ...Array(todayDay + 1).fill(null), ...dates ];
-    // 必要なら末尾にnullを追加して長さをweeksCount*7に揃える
-    if (dates.length < weeksCount * 7) {
-        dates = [ ...dates, ...Array(weeksCount * 7 - dates.length).fill(null) ];
+    // Generate array for the last 182 days (6 months)
+    const totalDays = 182;
+    const currentDate = new Date();
+    const currentDayOfWeek = currentDate.getDay(); // 0=Sunday, ..., 6=Saturday
+    const totalWeeks = Math.ceil((totalDays + currentDayOfWeek + 1) / 7);
+    let dateArray = Array.from({ length: totalDays }, (_, i) => subDays(currentDate, totalDays - 1 - i));
+    // Add nulls at the beginning to align with week start
+    dateArray = [ ...Array(currentDayOfWeek + 1).fill(null), ...dateArray ];
+    // Add nulls at the end if needed to make length = weeks * 7
+    if (dateArray.length < totalWeeks * 7) {
+        dateArray = [ ...dateArray, ...Array(totalWeeks * 7 - dateArray.length).fill(null) ];
     }
-    const daysData = dates.map(date => {
+    const activityData = dateArray.map(date => {
         if (!date) return null;
-        const key = format(date, "yyyy-MM-dd");
-        return activity[key] || 0;
+        const dateKey = format(date, "yyyy-MM-dd");
+        return activity[dateKey] || 0;
     });
 
     const getColor = (count) => {
@@ -58,7 +59,7 @@ export default function Top({ threads = [], activity = {} }) {
     return (
         <>
             <Head title="Top" />
-            <SideMenu sidebarWidth={sidebarWidth} handleMouseDown={handleMouseDown} threads={threads} currentThreadId={null} />
+            <SideMenu sidebarWidth={sidebarWidth} handleMouseDown={handleResizeStart} threads={threads} currentThreadId={null} />
             <main style={{ marginLeft: `${sidebarWidth}px` }} className="flex-grow bg-[#424242] p-8 text-white min-h-screen">
                 <div className="flex justify-end mb-8">
                     <LogoutButton />
@@ -71,7 +72,7 @@ export default function Top({ threads = [], activity = {} }) {
                         <span className="text-yellow-300 font-bold">頑張れば花も咲くよ🌻</span>
                     </div>
                 </div>
-                <ContributionCalendar daysData={daysData} dates={dates} />
+                <ContributionCalendar daysData={activityData} dates={dateArray} />
             </main>
         </>
     )
