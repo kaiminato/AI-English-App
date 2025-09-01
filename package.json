@@ -8,7 +8,7 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/kaiminato/ai-english-app.git"
+        "url": "https://github.com/kaiminato/AI-English-App.git"
     },
     "scripts": {
         "dev": "vite",

@@ -32,7 +32,7 @@ AIを活用した英会話学習アプリケーションです。ユーザーは
 
 1. リポジトリをクローン
    ```bash
-   git clone https://github.com/kaiminato/ai-english-app.git
+   git clone https://github.com/kaiminato/AI-English-App.git
    cd ai-english-app
    ```
 
